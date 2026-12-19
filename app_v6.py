@@ -14,7 +14,7 @@ import io
 from PIL import Image
 import pandas as pd
 import gdown
-
+import zipfile
 
 # Constants
 IMG_SIZE = (299, 299)
@@ -22,6 +22,8 @@ GDRIVE_FILE_ID = "1SzK_-OyMQEOeEjj2pkG0dkJWArQv5BsJ"  # replace with file's Driv
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(SCRIPT_DIR, "final_model.keras")
 class_names = ["Normal", "Pneumonia-Bacteria", "Pneumonia-Virus"]
+SAMPLE_IMAGES_DIR = os.path.join(SCRIPT_DIR, "sample_images")
+SAMPLE_IMAGE_EXTS = (".jpg", ".jpeg", ".png")
 
 
 # Load model
@@ -82,6 +84,23 @@ def preprocess_img(img, filename=None):
     preprocessed = tf.keras.applications.xception.preprocess_input(img_array)
 
     return preprocessed, metadata, resized_img
+def list_sample_images():
+    if not os.path.isdir(SAMPLE_IMAGES_DIR):
+        return []
+    return [
+        f for f in sorted(os.listdir(SAMPLE_IMAGES_DIR))
+        if f.lower().endswith(SAMPLE_IMAGE_EXTS)
+    ]
+
+
+def build_sample_images_zip():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fname in list_sample_images():
+            zf.write(os.path.join(SAMPLE_IMAGES_DIR, fname), arcname=fname)
+    buffer.seek(0)
+    return buffer.getvalue()
+
 
 # Streamlit UI
 st.set_page_config(page_title="Chest X-ray Classifier", layout="wide", page_icon=":chart_with_upwards_trend:")
@@ -165,6 +184,20 @@ elif current_tab == tab_labels[1]:
         st.header("📤 Image Upload")
         uploaded_file = st.file_uploader("Upload Chest X-Ray Image", type=["jpg", "png", "jpeg"])
 
+        sample_images = list_sample_images()
+        if sample_images:
+            st.download_button(
+                "⬇️ Download Sample Test Images",
+                data=build_sample_images_zip(),
+                file_name="sample_chest_xrays.zip",
+                mime="application/zip",
+                help=f"{len(sample_images)} sample image(s) available to test the app with.",
+            )
+        else:
+            st.caption(
+                "No sample images yet — drop a few `.jpg`/`.jpeg`/`.png` chest X-rays into a "
+                "`sample_images/` folder next to this script to enable this button."
+            )
     if uploaded_file is not None:
 
         img = Image.open(uploaded_file).convert("RGB")
