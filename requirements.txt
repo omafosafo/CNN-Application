@@ -1,6 +1,5 @@
 streamlit
-numpy<2
-tensorflow==2.16.1
+tensorflow==2.22.0
 opencv-python-headless<4.12
 streamlit-image-zoom
 xhtml2pdf
