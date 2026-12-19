@@ -1,32 +1,26 @@
+import os
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
+
 import streamlit as st
 import numpy as np
 import tensorflow as tf
-import shap
 import cv2
 import re
-import matplotlib.pyplot as plt
-import matplotlib.image as mpimg
 from tensorflow.keras.models import load_model
 from tensorflow.keras.preprocessing import image
 from streamlit_image_zoom import image_zoom
 from xhtml2pdf import pisa
 import io
 from PIL import Image
-import os
 import pandas as pd
-import pdfkit
-import tempfile
-import base64
 import gdown
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'  # Suppresses INFO and WARNING logs
 
 
 # Constants
 IMG_SIZE = (299, 299)
-CLASS_NAMES = ['Normal', 'Pneumonia-Virus', 'Pneumonia-Bacteria']
 GDRIVE_FILE_ID = "1SzK_-OyMQEOeEjj2pkG0dkJWArQv5BsJ"  # replace with file's Drive ID
-MODEL_PATH = "final_model.keras"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(SCRIPT_DIR, "final_model.keras")
 class_names = ["Normal", "Pneumonia-Bacteria", "Pneumonia-Virus"]
 
 
@@ -89,19 +83,14 @@ def preprocess_img(img, filename=None):
 
     return preprocessed, metadata, resized_img
 
-# SHAP explainability
-def explain_with_shap(img_array):
-    background = img_array.copy()
-    explainer = shap.GradientExplainer(model, background)
-    shap_values = explainer.shap_values(img_array)
-    return shap_values
-
-
-
 # Streamlit UI
 st.set_page_config(page_title="Chest X-ray Classifier", layout="wide", page_icon=":chart_with_upwards_trend:")
 
 st.title("🩺 Pneumonia Classifier with Explainability")
+st.warning(
+    "Research and educational use only. This model is not a medical device and "
+    "must not be used to diagnose or guide treatment. Consult a qualified clinician."
+)
 tab_labels = ["🏠 Whitepaper", "📊 Project Demo", "🔍 Insights", "📖 Reference"]
 
 current_tab = st.radio(
@@ -115,18 +104,17 @@ st.divider()
 
 if current_tab == tab_labels[0]:
 
-    with open(os.path.join(SCRIPT_DIR, "whitepaper.txt"), "r") as f:
-        white_paper_text = f.read()
+    whitepaper_path = os.path.join(SCRIPT_DIR, "whitepaper.txt")
+    if os.path.isfile(whitepaper_path):
+        with open(whitepaper_path, "r", encoding="utf-8") as f:
+            white_paper_text = f.read()
 
         # Bold subheadings that start with a number or specific labels
         white_paper_text = re.sub(r"(?m)^(Title:)", r"<strong>\1</strong>", white_paper_text)
         white_paper_text = re.sub(r"(?m)^(\d+\.\s+.*?:)", r"<strong>\1</strong>", white_paper_text)
         white_paper_text = re.sub(r"(?m)^(\d+\.\s+.*)", r"<strong>\1</strong>", white_paper_text)
-
-        # Also handle common unlabeled sections like 'References' or 'Call to Action' (optional)
         white_paper_text = re.sub(r"(?m)^(Call to Action|Summary|References|Scope|Outline|Detailed Explanation|Implementation Overview|Benefits|Expert and Industry Insights):?", r"<strong>\1:</strong>", white_paper_text)
 
-        # Now render in Streamlit
         st.markdown(f"""
         <div style="text-align: left; max-width: 900px; margin: auto; padding: 20px;">
         <pre style="white-space: pre-wrap; font-family: 'Segoe UI', sans-serif; font-size: 16px;">
@@ -136,9 +124,7 @@ if current_tab == tab_labels[0]:
         """, unsafe_allow_html=True)
         st.header("Whitepaper")
 
-    # Generate PDF and create download button
-    # Format as HTML
-    html_template = f"""
+        html_template = f"""
     <html>
     <head>
         <meta charset="UTF-8">
@@ -163,14 +149,16 @@ if current_tab == tab_labels[0]:
     </body>
     </html>
     """
-if st.button("📄 Download as PDF"):
-    pdf_bytes = html_to_pdf(html_template)
-    st.download_button(
-        "Click here to download PDF",
-        data=pdf_bytes,
-        file_name="whitepaper.pdf",
-        mime="application/pdf",
-    )
+        if st.button("📄 Download as PDF"):
+            pdf_bytes = html_to_pdf(html_template)
+            st.download_button(
+                "Click here to download PDF",
+                data=pdf_bytes,
+                file_name="whitepaper.pdf",
+                mime="application/pdf",
+            )
+    else:
+        st.info("Whitepaper content has not been added to this repository yet.")
 
 elif current_tab == tab_labels[1]:
     with st.container(border=True):
@@ -286,11 +274,6 @@ elif current_tab == tab_labels[2]:
 
         interpretation_text = interpretations.get(predicted_class, "No interpretation available for this class.")
         st.info(interpretation_text)
-
-        # st.subheader("SHAP Explainability (May take a few seconds)")
-        # shap_values = explain_with_shap(img_array)
-        # shap.image_plot(shap_values, -img_array, show=False)
-        # st.pyplot(plt.gcf())
 
         caption_text = f"{predicted_class} ({np.max(preds) * 100:.2f}% confidence)"
         st.image(superimposed_img, caption=f"Grad-CAM: {caption_text}", use_column_width=True)

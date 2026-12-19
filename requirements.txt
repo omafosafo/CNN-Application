@@ -1,0 +1,9 @@
+streamlit
+numpy<2
+tensorflow==2.16.1
+opencv-python-headless<4.12
+streamlit-image-zoom
+xhtml2pdf
+pandas
+Pillow
+gdown
